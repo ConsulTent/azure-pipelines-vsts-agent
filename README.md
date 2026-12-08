@@ -88,12 +88,12 @@ docker run -it \
 
 ## Building and CI
 
-The image builds monthly (1st of the month, ~04:17 UTC) and on manual dispatch via [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml), as a matrix over Ubuntu 22.04 / 24.04 / 26.04 and the DHI-hardened Debian 13 flavor, pushed to Docker Hub. Dependencies are kept current by [Renovate](https://renovatebot.com) (GitHub App).
+The image builds monthly (1st of the month, ~04:17 UTC) and on manual dispatch via [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml), as a matrix over Ubuntu 22.04 / 24.04 / 26.04 and the DHI-hardened Debian 13 flavor, pushed to Docker Hub. Dependencies are kept current by [Renovate](https://renovatebot.com) (GitHub Enterprise app, not a workflow); it does not move the Ubuntu base image.
 
 To build locally:
 
 ```bash
-docker build ubuntu/                                                # builds the ARG default (currently 26.04; Renovate bumps it)
+docker build ubuntu/                                                # builds the ARG default (ubuntu:26.04, pinned; distro bumps are manual)
 docker build --build-arg BASE_IMAGE=ubuntu:22.04 --build-arg VARIANT=22.04 ubuntu/
 ```
 
