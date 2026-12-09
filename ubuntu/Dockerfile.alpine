@@ -1,0 +1,53 @@
+# syntax=docker/dockerfile:1
+# DHI-hardened Alpine flavor of ubuntu/Dockerfile: same entrypoints, apk instead of apt.
+# Every package, azure-cli included, comes from DHI's own apk repo (dhi.io/apk/alpine).
+ARG BASE_IMAGE=dhi.io/alpine-base:3.24-dev
+FROM ${BASE_IMAGE}
+USER 0:0
+
+ARG BASE_IMAGE
+ARG VARIANT=dhi-alpine3.24
+LABEL org.opencontainers.image.source="https://github.com/ConsulTent/azure-pipelines-vsts-agent" \
+      org.opencontainers.image.base.name="${BASE_IMAGE}" \
+      org.opencontainers.image.base.version="${VARIANT}" \
+      "vendor.name"="ConsulTent Pte. Ltd." \
+      "vendor.url"="https://consultent.ltd"
+
+# Define an ENV variable to be picked by the agent 'System capabilities' and used in pipeline demands
+ENV AGENT_GROUP=default
+ENV AGENT_ALLOW_RUNASROOT=1
+
+# alpine-release: the agent's config.sh and start.sh detect Alpine (musl agent build) by
+# /etc/alpine-release, which DHI's base omits. musl-utils: ldd, required by config.sh.
+# tar: GNU tar, which pipeline tasks (e.g. Cache@2) expect over busybox's. The rest are the musl
+# runtime libs Microsoft documents for .NET (agent) and PowerShell.
+# alpine-release would replace DHI's /etc/os-release; apk keeps DHI's and parks its own as .apk-new.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
+        alpine-release musl-utils bash tar ca-certificates curl jq git iputils-ping netcat-openbsd sudo make unzip wget \
+        icu-libs krb5-libs libgcc libintl libssl3 libstdc++ lttng-ust zlib tzdata userspace-rcu ncurses-terminfo-base less \
+        azure-cli \
+    && rm -f /etc/os-release.apk-new \
+    && az version >/dev/null
+RUN echo "AZURE_EXTENSION_DIR=/usr/local/lib/azureExtensionDir" | tee -a /etc/environment \
+    && mkdir -p /usr/local/lib/azureExtensionDir
+
+# Install powershell core: Microsoft ships no apk, so use the musl archive
+# (latest GitHub release, pinned fallback if the API is unavailable).
+ARG POWERSHELL_VERSION=7.7.1
+RUN PSVER="$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | jq -r .tag_name || true)"; \
+    PSVER="${PSVER:-v${POWERSHELL_VERSION}}"; \
+    curl -fsSL -o /tmp/ps.tar.gz "https://github.com/PowerShell/PowerShell/releases/download/${PSVER}/powershell-${PSVER#v}-linux-musl-x64.tar.gz" \
+    && mkdir -p /opt/microsoft/powershell/7 \
+    && tar zxf /tmp/ps.tar.gz -C /opt/microsoft/powershell/7 \
+    && chmod +x /opt/microsoft/powershell/7/pwsh \
+    && ln -s /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh \
+    && rm -f /tmp/ps.tar.gz
+
+WORKDIR /vsts
+
+RUN echo "XXGITVERXX" > /etc/git_version
+
+COPY ./start.sh ./start-once.sh ./start-none.sh ./
+RUN chmod +x start.sh start-once.sh start-none.sh
+CMD ["./start.sh"]

@@ -6,8 +6,8 @@
   "ignoreTests": true,
   "packageRules": [
     {
-      "description": "Keep the Dockerfile ubuntu base pinned; distro upgrades are deliberate, not dependency bumps",
-      "matchDepNames": ["ubuntu"],
+      "description": "Keep the Dockerfile base images pinned; distro upgrades are deliberate, not dependency bumps",
+      "matchDepNames": ["ubuntu", "dhi.io/alpine-base"],
       "enabled": false
     }
   ]

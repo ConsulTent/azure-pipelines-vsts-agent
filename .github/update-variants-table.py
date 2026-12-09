@@ -35,9 +35,14 @@ VARIANTS = [
     ("24.04", "ubuntu-24.04", "Ubuntu 24.04"),
     ("26.04", "ubuntu-26.04", "Ubuntu 26.04"),  # the `latest` variant
     ("dhi-debian13", "dhi-debian13", "Debian 13 (DHI hardened)"),
+    ("dhi-alpine3.24", "dhi-alpine3.24", "Alpine 3.24 (DHI hardened)"),
 ]
 LATEST_VARIANT = "26.04"
-ROLLING_ANNOTATIONS = {"26.04": " (`latest`)", "dhi-debian13": " (`dhi-latest`)"}
+ROLLING_ANNOTATIONS = {
+    "26.04": " (`latest`)",
+    "dhi-debian13": " (`dhi-latest`)",
+    "dhi-alpine3.24": " (`dhi-alpine`)",
+}
 VSTART, VEND = "<!-- variants:start -->", "<!-- variants:end -->"
 SSTART, SEND = "<!-- versions:start -->", "<!-- versions:end -->"
 README = "README.md"

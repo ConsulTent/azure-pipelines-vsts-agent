@@ -10,6 +10,7 @@ FROM ${BASE_IMAGE}
 # split build/runtime stages if image size matters.)
 USER 0:0
 
+ARG BASE_IMAGE
 ARG VARIANT=26.04
 RUN case "${VARIANT}" in \
         dhi-debian13) mkdir -p /root \
@@ -67,7 +68,8 @@ RUN case "${VARIANT}" in \
 # Install AZ CLI (the install script picks the apt suite from lsb_release)
 # shortcut: DHI pins bookworm (no trixie suite upstream; DHI base no longer detected as Debian); drop when azure-cli dists has trixie
 RUN case "${VARIANT}" in dhi-debian13) export DIST_CODE=bookworm ;; esac \
-    && curl -sL https://aka.ms/InstallAzureCLIDeb | bash
+    && curl -sL https://aka.ms/InstallAzureCLIDeb | bash \
+    && az version >/dev/null # a failed download pipes an empty script to bash, which exits 0
 RUN echo "AZURE_EXTENSION_DIR=/usr/local/lib/azureExtensionDir" | tee -a /etc/environment \
     && mkdir -p /usr/local/lib/azureExtensionDir
 

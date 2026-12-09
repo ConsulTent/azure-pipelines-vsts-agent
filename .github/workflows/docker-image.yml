@@ -30,6 +30,11 @@ jobs:
             base: "dhi.io/debian-base:trixie-dev" # DHI hardened base; -dev ships apt; needs dhi.io login
             rolling: "dhi-debian13"
             rolling_extra: "dhi-latest"
+          - variant: "dhi-alpine3.24"
+            base: "dhi.io/alpine-base:3.24-dev" # DHI hardened Alpine; apk-based, so its own Dockerfile
+            rolling: "dhi-alpine3.24"
+            rolling_extra: "dhi-alpine"
+            dockerfile: "Dockerfile.alpine"
     steps:
       - name: Checkout (path context required so the sed below reaches the build)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -37,7 +42,7 @@ jobs:
       - name: Inject git version
         run: |
           GITVER="$(git describe --always --long)"
-          sed -i "s/XXGITVERXX/${GITVER}/g" ubuntu/Dockerfile
+          sed -i "s/XXGITVERXX/${GITVER}/g" ubuntu/Dockerfile*
 
       - name: Compute tags
         id: tags
@@ -62,7 +67,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Login to dhi.io (hardened base registry; same Docker account)
-        if: matrix.variant == 'dhi-debian13'
+        if: startsWith(matrix.variant, 'dhi-')
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: dhi.io
@@ -73,6 +78,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ubuntu # path context; the default Git context would ignore the sed above
+          file: ubuntu/${{ matrix.dockerfile || 'Dockerfile' }}
           build-args: |
             VARIANT=${{ matrix.variant }}
             BASE_IMAGE=${{ matrix.base }}

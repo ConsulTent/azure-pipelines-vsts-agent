@@ -93,10 +93,13 @@ GVER=`< /etc/git_version`
 print_header "Spinning up $GVER container."
 print_header "Determining matching VSTS agent..."
 
+AGENT_PLATFORM=linux-x64
+if [ -e /etc/alpine-release ]; then AGENT_PLATFORM=linux-musl-x64; fi # same check as the agent's config.sh
+
 VSTS_AGENT_RESPONSE=$(curl -LsS \
 -u user:$(cat "$VSTS_TOKEN_FILE") \
   -H 'Accept:application/json;api-version=3.0' \
-  "https://$VSTS_ACCOUNT.visualstudio.com/_apis/distributedtask/packages/agent?platform=linux-x64")
+  "https://$VSTS_ACCOUNT.visualstudio.com/_apis/distributedtask/packages/agent?platform=$AGENT_PLATFORM")
 
 if echo "$VSTS_AGENT_RESPONSE" | jq . >/dev/null 2>&1; then
   VSTS_AGENT_URL=$(echo "$VSTS_AGENT_RESPONSE" \
