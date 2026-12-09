@@ -73,30 +73,15 @@ RUN case "${VARIANT}" in dhi-debian13) export DIST_CODE=bookworm ;; esac \
 RUN echo "AZURE_EXTENSION_DIR=/usr/local/lib/azureExtensionDir" | tee -a /etc/environment \
     && mkdir -p /usr/local/lib/azureExtensionDir
 
-# Install powershell core
-# Microsoft's apt repo had no powershell package for Ubuntu 26.04 when this was
-# added, so 26.04 installs the binary archive (latest GitHub release, pinned
-# fallback if the API is unavailable). The repo ships it now; this can move to apt.
-ARG POWERSHELL_VERSION=7.6.8
-RUN if [ "${VARIANT}" = "26.04" ]; then \
-        PSVER="$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | jq -r .tag_name || true)"; \
-        PSVER="${PSVER:-v${POWERSHELL_VERSION}}"; \
-        curl -fsSL -o /tmp/ps.tar.gz "https://github.com/PowerShell/PowerShell/releases/download/${PSVER}/powershell-${PSVER#v}-linux-x64.tar.gz" \
-        && mkdir -p /opt/microsoft/powershell/7 \
-        && tar zxf /tmp/ps.tar.gz -C /opt/microsoft/powershell/7 \
-        && chmod +x /opt/microsoft/powershell/7/pwsh \
-        && ln -s /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh \
-        && rm -f /tmp/ps.tar.gz; \
-    else \
-        case "${VARIANT}" in \
-            dhi-debian13) PSCFG="https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb" ;; \
-            *)            PSCFG="https://packages.microsoft.com/config/ubuntu/${VARIANT}/packages-microsoft-prod.deb" ;; \
-        esac; \
-        wget -q "$PSCFG" \
-        && dpkg -i packages-microsoft-prod.deb \
-        && apt-get update \
-        && apt-get install -y powershell; \
-    fi
+# Install powershell core from Microsoft's apt repo
+RUN case "${VARIANT}" in \
+        dhi-debian13) PSCFG="https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb" ;; \
+        *)            PSCFG="https://packages.microsoft.com/config/ubuntu/${VARIANT}/packages-microsoft-prod.deb" ;; \
+    esac; \
+    wget -q "$PSCFG" \
+    && dpkg -i packages-microsoft-prod.deb \
+    && apt-get update \
+    && apt-get install -y powershell
 
 # Download an older Agent and install Dependencies (update this once in a while)
 RUN mkdir -p /vsts
