@@ -64,15 +64,17 @@ RUN case "${VARIANT}" in \
         *) apt-mark hold libcurl4t64 ;; \
     esac
 
-# Install AZ CLI (the install script auto-detects the distro)
-RUN curl -sL https://aka.ms/InstallAzureCLIDeb | bash
+# Install AZ CLI (the install script picks the apt suite from lsb_release)
+# shortcut: DHI pins bookworm (no trixie suite upstream; DHI base no longer detected as Debian); drop when azure-cli dists has trixie
+RUN case "${VARIANT}" in dhi-debian13) export DIST_CODE=bookworm ;; esac \
+    && curl -sL https://aka.ms/InstallAzureCLIDeb | bash
 RUN echo "AZURE_EXTENSION_DIR=/usr/local/lib/azureExtensionDir" | tee -a /etc/environment \
     && mkdir -p /usr/local/lib/azureExtensionDir
 
 # Install powershell core
-# Microsoft's apt repo has no powershell package for Ubuntu 26.04 yet; install the
-# binary archive there instead (latest GitHub release, pinned fallback if the
-# API is unavailable).
+# Microsoft's apt repo had no powershell package for Ubuntu 26.04 when this was
+# added, so 26.04 installs the binary archive (latest GitHub release, pinned
+# fallback if the API is unavailable). The repo ships it now; this can move to apt.
 ARG POWERSHELL_VERSION=7.6.8
 RUN if [ "${VARIANT}" = "26.04" ]; then \
         PSVER="$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | jq -r .tag_name || true)"; \
