@@ -5,9 +5,11 @@
 [![Version](https://img.shields.io/docker/v/consultent/azure-pipelines-vsts-agent?sort=date)](https://hub.docker.com/r/consultent/azure-pipelines-vsts-agent/tags)
 [![Renovate enabled](https://img.shields.io/badge/renovate-enabled-brightgreen.svg?logo=renovatebot)](https://renovatebot.com)
 
-An Ubuntu-based Docker image with the Azure CLI and PowerShell preinstalled that registers itself as a self-hosted Azure Pipelines agent on container start. It is a drop-in replacement for Microsoft's deprecated [`microsoft/vsts-agent`](https://hub.docker.com/r/microsoft/vsts-agent/) image.
+An Ubuntu-based Docker image (plus DHI-hardened Debian 13 and Alpine 3.24 flavors) with the Azure CLI and PowerShell preinstalled that registers itself as a self-hosted Azure Pipelines agent on container start. It is a drop-in replacement for Microsoft's deprecated [`microsoft/vsts-agent`](https://hub.docker.com/r/microsoft/vsts-agent/) image.
 
-The agent binary is not baked into the image — it is downloaded on every start, so each container always runs the newest agent release. Before registering, the container deletes any stale offline agent with the same name from the pool, so restarted pods do not collide with their old registration. Images are rebuilt monthly with fresh OS packages, Azure CLI, and PowerShell.
+The agent binary is not baked into the image — it is downloaded on every start, so each container always runs the newest agent release. Before registering, the container deletes any stale offline agent with the same name from the pool, so restarted pods do not collide with their old registration. Images are rebuilt monthly, and on CISA KEV updates, with fresh OS packages, Azure CLI, and PowerShell.
+
+> **We have moved to a fast CISA CVE release cycle due to the threat of new AI-based CVE exploits.** The new release cycle is augmented by the [CISA.gov Known Exploited Vulnerabilities (KEV) feed](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). We check it every 6 hours, and whenever CISA updates it and a published image has a KEV-listed CVE with a fix a rebuild can apply, a release build runs automatically, on top of the monthly rebuild. See [Security](#security).
 
 ## Pull the image
 
@@ -17,9 +19,10 @@ The agent binary is not baked into the image — it is downloaded on every start
 docker pull consultent/azure-pipelines-vsts-agent:latest        # Ubuntu 26.04
 docker pull consultent/azure-pipelines-vsts-agent:ubuntu-24.04  # also ubuntu-22.04, ubuntu-26.04
 docker pull consultent/azure-pipelines-vsts-agent:dhi-latest    # DHI-hardened Debian 13
+docker pull consultent/azure-pipelines-vsts-agent:dhi-alpine    # DHI-hardened Alpine 3.24
 ```
 
-Rolling tags move with every monthly build. To pin, pull a per-build or monthly version tag (see [Tags & variants](#tags--variants)).
+Rolling tags move with every build: monthly, plus CISA-triggered security rebuilds. To pin, pull a per-build or monthly version tag (see [Tags & variants](#tags--variants)).
 
 ## Quick start
 
@@ -37,9 +40,9 @@ docker run -d --name vsts-agent \
 
 Three kinds of tags, with different guarantees:
 
-- **Rolling tags are mutable** and re-pointed by every build: `latest` (newest LTS, currently Ubuntu 26.04), `ubuntu-22.04` / `ubuntu-24.04` / `ubuntu-26.04`, and `dhi-latest` / `dhi-debian13` (the hardened-base flavor). Pull these for the latest monthly build.
+- **Rolling tags are mutable** and re-pointed by every build: `latest` (newest LTS, currently Ubuntu 26.04), `ubuntu-22.04` / `ubuntu-24.04` / `ubuntu-26.04`, `dhi-latest` / `dhi-debian13` and `dhi-alpine` / `dhi-alpine3.24` (the hardened-base flavors). Pull these for the latest build, security rebuilds included.
 - **Per-build tags are immutable**: `<variant>-<run_number>-<run_id>`, e.g. `26.04-2-40245352308`. Docker Hub's selective tag immutability protects them, so a build tag always resolves to exactly the image built that day. Pin one when you need reproducibility.
-- **Monthly version tags** are immutable and describe the tools inside: `<year>-<month>-<az cli version>-<powershell version>`, e.g. `2026-10-2.91.0-7.6.8`. After each successful monthly build, the 26.04/`latest` image is re-tagged with the exact Azure CLI and PowerShell versions it ships — one tag answers "what tools did the October build have?".
+- **Monthly version tags** are immutable and describe the tools inside: `<year>-<month>-<az cli version>-<powershell version>`, e.g. `2026-10-2.91.0-7.6.8`. The first successful build each month, and any later one with new tool versions, re-tags the 26.04/`latest` image with the exact Azure CLI and PowerShell versions it ships — one tag answers "what tools did the October build have?". Version tags are frozen: a security rebuild with the same tool versions doesn't move them, so use a rolling tag or a newer per-build tag to pick up its fixes.
 
 The tables below update after **every** build run: each row shows that variant's latest build status, and a variant's build tag advances only when its build succeeded — on failure the row keeps the last successful tag and versions.
 
@@ -57,6 +60,8 @@ The tables below update after **every** build run: each row shows that variant's
 
 The Debian 13 flavor is built on [Docker Hardened Images](https://docs.docker.com/dhi/) `debian-base` — Docker's minimal, continuously-scanned hardened base — for teams that want a hardened supply chain. It behaves identically to the Ubuntu flavors at run time.
 
+The Alpine 3.24 flavor is built on DHI `alpine-base` and runs the agent's musl (`linux-musl-x64`) build. It differs at run time: pipelines install packages with `apk`, not `apt-get`, and tools built only for glibc won't run.
+
 ### Installed software versions
 
 <!-- versions:start -->
@@ -68,6 +73,15 @@ The Debian 13 flavor is built on [Docker Hardened Images](https://docs.docker.co
 | Debian 13 (DHI hardened) | 2.94.1 | 7.7.1 | 2026-12-09 |
 | Alpine 3.24 (DHI hardened) | 2.94.1 | 7.7.1 | 2026-12-09 |
 <!-- versions:end -->
+
+## Security
+
+- Every build is scanned by [Docker Scout](https://docs.docker.com/scout/) before it is published.
+- OS packages get every published fix, including distro backports, from a full upgrade at build time.
+- Critical and KEV fixes inside the Azure CLI's bundled Python are applied automatically.
+- If a KEV CVE with a released fix remains, the build turns red. The image is still published, and the CVEs are listed in the run summary. The check uses Docker Scout's KEV data, cross-checked against CISA's feed.
+- Scan results: Docker Scout on Docker Hub (re-analyzed on every push), and each build's run summary in [GitHub Actions](https://github.com/ConsulTent/azure-pipelines-vsts-agent/actions/workflows/docker-image.yml).
+- Monthly version tags are frozen. For KEV fixes, use a rolling tag or the newest per-build tag.
 
 ## Environment variables
 
@@ -102,13 +116,14 @@ docker run -it \
 
 ## Building and CI
 
-The image builds monthly (1st of the month, ~04:17 UTC) and on manual dispatch via [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml), as a matrix over Ubuntu 22.04 / 24.04 / 26.04 and the DHI-hardened Debian 13 flavor, pushed to Docker Hub. Dependencies are kept current by [Renovate](https://renovatebot.com) (GitHub Enterprise app, not a workflow); it does not move the Ubuntu base image.
+The image builds monthly (1st of the month, ~04:17 UTC), on CISA KEV updates that a rebuild can fix ([`.github/workflows/kev-watch.yml`](.github/workflows/kev-watch.yml)), and on manual dispatch via [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml), as a matrix over Ubuntu 22.04 / 24.04 / 26.04 and the DHI-hardened Debian 13 and Alpine 3.24 flavors, pushed to Docker Hub. Dependencies are kept current by [Renovate](https://renovatebot.com) (GitHub Enterprise app, not a workflow); it does not move the base images.
 
 To build locally:
 
 ```bash
 docker build ubuntu/                                                # builds the ARG default (ubuntu:26.04, pinned; distro bumps are manual)
 docker build --build-arg BASE_IMAGE=ubuntu:22.04 --build-arg VARIANT=22.04 ubuntu/
+docker build -f ubuntu/Dockerfile.alpine ubuntu/                     # DHI Alpine 3.24; needs docker login dhi.io
 ```
 
 The `XXGITVERXX` placeholder in the Dockerfile is replaced with `git describe --always --long` during CI; local builds keep the literal placeholder in `/etc/git_version`.
