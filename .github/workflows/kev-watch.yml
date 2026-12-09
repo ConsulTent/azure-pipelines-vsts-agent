@@ -1,0 +1,94 @@
+name: CISA KEV watch
+
+# CISA publishes the KEV catalog as a feed with no webhook, so this polls it. When CISA has published since
+# the last check, it scans the published rolling tags and dispatches a release build only if a rebuild can
+# apply a KEV fix (deb/apk upgrade, or the az Python patch). Otherwise it waits for CISA's next release.
+on:
+  schedule:
+    - cron: '23 */6 * * *' # every 6 hours, off-peak minute
+  workflow_dispatch: # always scans
+
+permissions:
+  contents: read
+  actions: write # list runs and dispatch docker-image.yml
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # A release counts as handled once a watcher run scanned after it, or a Docker Image run started after it
+      # (that build upgraded every package and ran the gate). So each CISA release triggers at most one build.
+      # The 2 h margin covers the feed's ~1 h CDN cache: a poll that read the previous file retries next time.
+      - name: Has CISA published since the last check?
+        id: check
+        run: |
+          set -euo pipefail
+          epoch() { if [ -n "$1" ]; then date -ud "$1" +%s; else echo 0; fi; }
+          released=$(curl -fsSL https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json | jq -r .dateReleased)
+          rel=$(date -ud "$released" +%s) # fails on a missing or garbled date, so this run doesn't count as a check
+          scanned=$(epoch "$(gh run list -w kev-watch.yml --status success -L1 --json createdAt --jq '.[0].createdAt // ""')")
+          built=$(epoch "$(gh run list -w docker-image.yml -L1 --json createdAt --jq '.[0].createdAt // ""')")
+          last=$(( scanned > built ? scanned : built ))
+          new=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$rel" -gt $(( last - 7200 )) ]; then new=true; fi
+          echo "CISA released $released; last check $(date -ud "@$last" +%FT%TZ); new=$new"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Docker Hub (Docker Scout)
+        if: steps.check.outputs.new == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Login to dhi.io (the same registry access as the build legs, so Scout sees the same DHI data)
+        if: steps.check.outputs.new == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Checkout
+        if: steps.check.outputs.new == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Scan the published images; dispatch a release build if a rebuild can fix a KEV CVE
+        if: steps.check.outputs.new == 'true'
+        run: |
+          set -euo pipefail
+          # KEV CVEs the last build's gate still reported: a rebuild didn't fix them (e.g. an Ubuntu Pro-only fix),
+          # so they don't trigger another one. The monthly build still retries them.
+          last_run=$(gh run list -w docker-image.yml -L1 --json databaseId --jq '.[0].databaseId // ""')
+          stuck=""
+          if [ -n "$last_run" ]; then
+            stuck=$(gh run view "$last_run" --log-failed 2>/dev/null |
+              sed -n 's/.*KEV CVEs with a released fix remain in .*: //p' | tr ' ' '\n' | sort -u | tr '\n' ' ' || true)
+          fi
+          tmp=$(mktemp) hits="" failed=0
+          for tag in $(yq '.jobs."build-push".strategy.matrix.include[].rolling' .github/workflows/docker-image.yml); do
+            : > "$tmp"
+            # one failed scan must not block a rebuild the other images need
+            if ! GITHUB_OUTPUT=$tmp bash .github/vuln-gate.sh "registry://consultent/azure-pipelines-vsts-agent:$tag"; then
+              echo "::error::scan of $tag failed"; failed=1; continue
+            fi
+            kev=""
+            for id in $(sed -n 's/^kev_rebuildable=//p' "$tmp"); do
+              case " $stuck " in *" $id "*) ;; *) kev+="$id " ;; esac
+            done
+            if [ -n "$kev" ]; then hits+="- \`$tag\`: $kev"$'\n'; fi
+          done
+          if [ -n "$hits" ]; then
+            gh workflow run docker-image.yml
+            printf '### Dispatched a Docker Image release build for KEV fixes a rebuild can apply\n\n%s' "$hits" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$failed" = 0 ]; then
+            echo "No applicable KEV fixes; waiting for CISA's next release." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -n "$stuck" ]; then
+            echo "Not rebuilding for ${stuck% }: the last build's gate still reported them after a rebuild." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$failed" # a failed scan keeps this run red, so the next poll retries
