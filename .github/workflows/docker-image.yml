@@ -120,6 +120,9 @@ jobs:
             [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9]*.*-*) ;; # <year>-<month>-<az>-<pwsh>
             *) echo "refusing unexpected version tag: $VERSION_TAG"; exit 1 ;;
           esac
+          if docker manifest inspect "consultent/azure-pipelines-vsts-agent:$VERSION_TAG" >/dev/null 2>&1; then
+            echo "$VERSION_TAG already published (monthly tags are immutable); skipping"; exit 0
+          fi
           docker pull consultent/azure-pipelines-vsts-agent:ubuntu-26.04
           docker tag consultent/azure-pipelines-vsts-agent:ubuntu-26.04 \
                      "consultent/azure-pipelines-vsts-agent:$VERSION_TAG"
