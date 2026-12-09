@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# a dispatched build (manual or CISA watcher) queues behind a running one, so README pushes can't collide
+concurrency:
+  group: docker-image
+  cancel-in-progress: false
+
 jobs:
   build-push:
     runs-on: ubuntu-latest
@@ -74,7 +79,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PAT }}
 
-      - name: Build & push
+      - name: Build for scanning
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ubuntu # path context; the default Git context would ignore the sed above
@@ -82,8 +87,30 @@ jobs:
           build-args: |
             VARIANT=${{ matrix.variant }}
             BASE_IMAGE=${{ matrix.base }}
+          load: true
+          tags: vsts-agent:scan
+
+      # A Scout or feed hiccup yields empty outputs and a plain build, never a skipped publish; the gate below still runs.
+      - name: Scan for fixable critical and CISA KEV CVEs
+        id: scan
+        continue-on-error: true
+        run: bash .github/vuln-gate.sh local://vsts-agent:scan
+
+      - name: Build & push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ubuntu
+          file: ubuntu/${{ matrix.dockerfile || 'Dockerfile' }}
+          build-args: |
+            VARIANT=${{ matrix.variant }}
+            BASE_IMAGE=${{ matrix.base }}
+            AZ_PY_FIXES=${{ steps.scan.outputs.py_fixes }}
           push: true
           tags: ${{ steps.tags.outputs.tags }}
+
+      # Turns the leg red after publishing if a CISA KEV CVE with a released fix is still in the image.
+      - name: Gate on CISA KEV CVEs with a released fix
+        run: bash .github/vuln-gate.sh "registry://consultent/azure-pipelines-vsts-agent:${{ matrix.variant }}-${{ github.run_number }}-${{ github.run_id }}" --gate
 
   update-readme:
     needs: build-push
@@ -95,6 +122,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main # a queued run would otherwise hold a stale commit and its README push would be rejected
 
       - name: Login to Docker Hub (for the monthly version tag push)
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
