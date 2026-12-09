@@ -1,0 +1,28 @@
+name: Docker Hub overview
+
+on:
+  push:
+    branches: [main]
+    paths: [docker-hub-overview.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # A dedicated PAT: description updates need read/write/delete scope, which the
+      # shared DOCKERHUB_PAT used by every build leg must not have.
+      - name: Push docker-hub-overview.md to the Docker Hub Overview
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_OVERVIEW_PAT }}
+          repository: consultent/azure-pipelines-vsts-agent
+          readme-filepath: ./docker-hub-overview.md
