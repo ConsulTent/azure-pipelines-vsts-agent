@@ -48,10 +48,10 @@ The tables below update after **every** build run: each row shows that variant's
 <!-- variants:start -->
 | Distro | Status | Rolling tag | Current build | Size |
 | --- | --- | --- | --- | --- |
-| Ubuntu 22.04 | ![status](https://img.shields.io/badge/22.04-passing-brightgreen) | `ubuntu-22.04` | `22.04-10-46761569193` (2026-12-01) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/ubuntu-22.04) |
-| Ubuntu 24.04 | ![status](https://img.shields.io/badge/24.04-passing-brightgreen) | `ubuntu-24.04` | `24.04-10-46761569193` (2026-12-01) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/ubuntu-24.04) |
-| Ubuntu 26.04 | ![status](https://img.shields.io/badge/26.04-passing-brightgreen) | `ubuntu-26.04` (`latest`) | `26.04-10-46761569193` (2026-12-01) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/ubuntu-26.04) |
-| Debian 13 (DHI hardened) | ![status](https://img.shields.io/badge/dhi--debian13-failure-red) | `dhi-debian13` (`dhi-latest`) | `dhi-debian13-9-41301103215` (2026-11-01) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/dhi-debian13) |
+| Ubuntu 22.04 | ![status](https://img.shields.io/badge/22.04-passing-brightgreen) | `ubuntu-22.04` | `22.04-11-48203705164` (2026-12-09) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/ubuntu-22.04) |
+| Ubuntu 24.04 | ![status](https://img.shields.io/badge/24.04-passing-brightgreen) | `ubuntu-24.04` | `24.04-11-48203705164` (2026-12-09) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/ubuntu-24.04) |
+| Ubuntu 26.04 | ![status](https://img.shields.io/badge/26.04-passing-brightgreen) | `ubuntu-26.04` (`latest`) | `26.04-11-48203705164` (2026-12-09) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/ubuntu-26.04) |
+| Debian 13 (DHI hardened) | ![status](https://img.shields.io/badge/dhi--debian13-passing-brightgreen) | `dhi-debian13` (`dhi-latest`) | `dhi-debian13-11-48203705164` (2026-12-09) | ![size](https://img.shields.io/docker/image-size/consultent/azure-pipelines-vsts-agent/dhi-debian13) |
 <!-- variants:end -->
 
 The Debian 13 flavor is built on [Docker Hardened Images](https://docs.docker.com/dhi/) `debian-base` — Docker's minimal, continuously-scanned hardened base — for teams that want a hardened supply chain. It behaves identically to the Ubuntu flavors at run time.
@@ -61,10 +61,10 @@ The Debian 13 flavor is built on [Docker Hardened Images](https://docs.docker.co
 <!-- versions:start -->
 | Variant | Azure CLI | PowerShell | As of |
 | --- | --- | --- | --- |
-| Ubuntu 22.04 | 2.94.0 | 7.7.0 | 2026-12-01 |
-| Ubuntu 24.04 | 2.94.0 | 7.7.0 | 2026-12-01 |
-| Ubuntu 26.04 | 2.94.0 | 7.6.8 | 2026-12-01 |
-| Debian 13 (DHI hardened) | 2.91.0 | 7.6.9 | 2026-12-01 |
+| Ubuntu 22.04 | 2.94.1 | 7.7.1 | 2026-12-09 |
+| Ubuntu 24.04 | 2.94.1 | 7.7.1 | 2026-12-09 |
+| Ubuntu 26.04 | 2.94.1 | 7.7.1 | 2026-12-09 |
+| Debian 13 (DHI hardened) | 2.94.1 | 7.7.1 | 2026-12-09 |
 <!-- versions:end -->
 
 ## Environment variables
