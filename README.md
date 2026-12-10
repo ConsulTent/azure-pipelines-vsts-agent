@@ -7,7 +7,7 @@
 
 An Ubuntu-based Docker image (plus DHI-hardened Debian 13 and Alpine 3.24 flavors) with the Azure CLI and PowerShell preinstalled that registers itself as a self-hosted Azure Pipelines agent on container start. It is a drop-in replacement for Microsoft's deprecated [`microsoft/vsts-agent`](https://hub.docker.com/r/microsoft/vsts-agent/) image.
 
-The agent binary is not baked into the image — it is downloaded on every start, so each container always runs the newest agent release. Before registering, the container deletes any stale offline agent with the same name from the pool, so restarted pods do not collide with their old registration. Images are rebuilt monthly, and on CISA KEV updates, with fresh OS packages, Azure CLI, and PowerShell.
+The agent binary is not baked into the image — it is downloaded on every start, so each container always runs the newest agent release. Azure CLI is upgraded the same way: every start installs its newest packaged release (`AZ_UPGRADE=false` keeps the version the image shipped with). Before registering, the container deletes any stale offline agent with the same name from the pool, so restarted pods do not collide with their old registration. Images are rebuilt monthly, and on CISA KEV updates, with fresh OS packages, Azure CLI, and PowerShell.
 
 > **We have moved to a fast CISA CVE release cycle due to the threat of new AI-based CVE exploits.** The new release cycle is augmented by the [CISA.gov Known Exploited Vulnerabilities (KEV) feed](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). We check it every 6 hours, and whenever CISA updates it and a published image has a KEV-listed CVE with a fix a rebuild can apply, a release build runs automatically, on top of the monthly rebuild. See [Security](#security).
 
@@ -38,7 +38,7 @@ docker run -d --name vsts-agent \
 
 ## Tags & variants
 
-Three kinds of tags, with different guarantees:
+Three kinds of tags, with different guarantees. A container upgrades Azure CLI at start; set `AZ_UPGRADE=false` to run exactly the az version a pinned tag shipped with.
 
 - **Rolling tags are mutable** and re-pointed by every build: `latest` (newest LTS, currently Ubuntu 26.04), `ubuntu-22.04` / `ubuntu-24.04` / `ubuntu-26.04`, `dhi-latest` / `dhi-debian13` and `dhi-alpine` / `dhi-alpine3.24` (the hardened-base flavors). Pull these for the latest build, security rebuilds included.
 - **Per-build tags are immutable**: `<variant>-<run_number>-<run_id>`, e.g. `26.04-2-40245352308`. Docker Hub's selective tag immutability protects them, so a build tag always resolves to exactly the image built that day. Pin one when you need reproducibility.
@@ -76,9 +76,9 @@ The Alpine 3.24 flavor is built on DHI `alpine-base` and runs the agent's musl (
 
 ## Security
 
-- Every build is scanned by [Docker Scout](https://docs.docker.com/scout/) before it is published.
+- Every build is scanned by [Docker Scout](https://docs.docker.com/scout/) right after it is pushed.
 - OS packages get every published fix, including distro backports, from a full upgrade at build time.
-- Critical and KEV fixes inside the Azure CLI's bundled Python are applied automatically.
+- Azure CLI upgrades itself to its newest release at every container start, so its fixes reach running agents without a rebuild.
 - If a KEV CVE with a released fix remains, the build turns red. The image is still published, and the CVEs are listed in the run summary. The check uses Docker Scout's KEV data, cross-checked against CISA's feed.
 - Scan results: Docker Scout on Docker Hub (re-analyzed on every push), and each build's run summary in [GitHub Actions](https://github.com/ConsulTent/azure-pipelines-vsts-agent/actions/workflows/docker-image.yml).
 - Monthly version tags are frozen. For KEV fixes, use a rolling tag or the newest per-build tag.
@@ -93,6 +93,7 @@ The Alpine 3.24 flavor is built on DHI `alpine-base` and runs the agent's musl (
 | `VSTS_AGENT` | no | `hostname` | Agent name; `$(...)` expressions are expanded |
 | `VSTS_WORK` | no | — | Agent work directory; `$(...)` expressions are expanded |
 | `VSTS_TOKEN_FILE` | no | — | Read the token from a file instead of `VSTS_TOKEN` |
+| `AZ_UPGRADE` | no | `true` | Upgrade Azure CLI to its newest release at container start (needs packages.microsoft.com, or dhi.io on Alpine); set `false` to keep the image's version or when egress is restricted |
 
 ## Run modes
 

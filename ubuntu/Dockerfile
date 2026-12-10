@@ -83,14 +83,6 @@ RUN case "${VARIANT}" in \
     && apt-get update \
     && apt-get install -y powershell
 
-# Upgrades for critical/KEV CVEs in az's bundled Python, chosen per build by .github/vuln-gate.sh (empty = no-op).
-# Microsoft's deb puts that Python in /opt/az, DHI's azure-cli package in /opt/azure-cli.
-ARG AZ_PY_FIXES=""
-RUN if [ -n "$AZ_PY_FIXES" ]; then \
-        PY=/opt/az/bin/python3; [ -x "$PY" ] || PY=/opt/azure-cli/bin/python3; \
-        "$PY" -m pip install --no-cache-dir --upgrade $AZ_PY_FIXES && az version >/dev/null; \
-    fi
-
 # Download an older Agent and install Dependencies (update this once in a while)
 RUN mkdir -p /vsts
 

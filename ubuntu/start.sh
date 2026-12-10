@@ -91,6 +91,20 @@ cd /vsts/agent
 GVER=`< /etc/git_version`
 
 print_header "Spinning up $GVER container."
+
+# az is upgraded at start, like the agent download, so fixes reach agents without a rebuild; AZ_UPGRADE=false opts out.
+# shortcut: no fetch timeout, so a firewall that silently drops packets delays start by apt/apk's defaults; set AZ_UPGRADE=false there.
+if [ "${AZ_UPGRADE:-true}" != false ]; then
+  print_header "Upgrading Azure CLI (set AZ_UPGRADE=false to skip)..."
+  if [ -e /etc/alpine-release ]; then
+    apk upgrade --no-cache azure-cli
+  else # refresh only azure-cli's repo: ~8 kB instead of 27-49 MB of distro indexes
+    apt-get update -qq -o Dir::Etc::SourceList=/etc/apt/sources.list.d/azure-cli.sources \
+        -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0 \
+      && apt-get install -y -qq --only-upgrade azure-cli
+  fi || echo 1>&2 "warning: Azure CLI upgrade failed; continuing with the installed version"
+fi
+
 print_header "Determining matching VSTS agent..."
 
 AGENT_PLATFORM=linux-x64

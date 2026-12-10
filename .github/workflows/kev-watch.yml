@@ -2,7 +2,7 @@ name: CISA KEV watch
 
 # CISA publishes the KEV catalog as a feed with no webhook, so this polls it. When CISA has published since
 # the last check, it scans the published rolling tags and dispatches a release build only if a rebuild can
-# apply a KEV fix (deb/apk upgrade, or the az Python patch). Otherwise it waits for CISA's next release.
+# apply a KEV fix (a deb/apk upgrade). Otherwise it waits for CISA's next release.
 on:
   schedule:
     - cron: '23 */6 * * *' # every 6 hours, off-peak minute

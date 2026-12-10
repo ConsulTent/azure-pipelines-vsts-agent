@@ -3,8 +3,7 @@
 #   bash .github/vuln-gate.sh <local://image:tag | registry://repo:tag> [--gate]
 # Scan registry refs or fresh builds only: a stale local image gives stale results.
 # Writes to $GITHUB_OUTPUT, one line each:
-#   py_fixes         pip specs for critical/KEV fixes in az's bundled Python (the Dockerfiles' AZ_PY_FIXES)
-#   kev_rebuildable  KEV CVEs whose fix a rebuild can apply (deb/apk upgrade, or AZ_PY_FIXES)
+#   kev_rebuildable  KEV CVEs whose fix a rebuild can apply (deb/apk upgrade; az upgrades itself at container start)
 # --gate: exit 1 when a KEV CVE with a released fix remains.
 # Never compares versions: Debian and Ubuntu backport fixes into the same upstream version,
 # so "fixed" comes from Scout's distro-aware advisory data.
@@ -37,30 +36,19 @@ fi
 
 res=$(jq -c --argjson cisa "$cisa" --slurpfile kevscan "$t/kev.sarif" '
   ($cisa + [$kevscan[0].runs[0].tool.driver.rules[]?.id]) as $kev
-  | .runs[0] as $r
-  | [ ($r.tool.driver.rules // []) | to_entries[]
-      | .key as $i | .value as $rule
-      | [$r.results[]? | select(.ruleIndex == $i) | .locations[]?.physicalLocation.artifactLocation.uri] as $locs
-      | { id: $rule.id, sev: $rule.properties.cvssV3_severity, fix: ($rule.properties.fixed_version // ""),
-          purl: $rule.properties.purls[0],
-          types: [$rule.properties.purls[] | capture("^pkg:(?<t>[^/]+)/").t],
-          kev: ($rule.id | IN($kev[])),
-          vendored: any($locs[]; test("/pip/_vendor/")) }
-      | .py = (.types[0] == "pypi" and any($locs[]; test("^/opt/az(ure-cli)?/")))  # az bundled Python
+  | (.runs[0].tool.driver.rules // []) as $rules
+  | [ $rules[]
+      | { id, sev: .properties.cvssV3_severity, fix: (.properties.fixed_version // ""),
+          purl: .properties.purls[0],
+          types: [.properties.purls[] | capture("^pkg:(?<t>[^/]+)/").t],
+          kev: (.id | IN($kev[])) }
       | select(.sev == "CRITICAL" or .kev) ] as $targets
-  # these values become pip arguments: no leading "-", nothing but plain names and versions
-  | [ $targets[] | select(.py)
-      | . + {name: (.purl | capture("^pkg:pypi/(?<n>[^@]+)@").n)}
-      | . + {ok: ((.name | test("^[A-Za-z0-9][A-Za-z0-9._-]*$")) and (.fix | test("^[0-9][0-9A-Za-z.]*$")))} ] as $py
   | { targets: $targets,
-      py_fixes: ([ $py[] | (select(.ok) | "\(.name)>=\(.fix)"), (select(.vendored) | "pip") ] | unique | join(" ")),
-      py_rejected: [ $py[] | select(.ok | not) | "\(.name) \(.fix)" ],
       kev_fixable: ([ $targets[] | select(.kev) | .id ] | unique | join(" ")),
-      kev_rebuildable: ([ $targets[] | select(.kev and (.py or any(.types[]; . == "deb" or . == "apk"))) | .id ] | unique | join(" ")),
-      fixable: ($r.tool.driver.rules // [] | length) }' "$t/fixed.sarif")
+      kev_rebuildable: ([ $targets[] | select(.kev and any(.types[]; . == "deb" or . == "apk")) | .id ] | unique | join(" ")),
+      fixable: ($rules | length) }' "$t/fixed.sarif")
 
-jq -r '.py_rejected[] | "::warning::not auto-patching unexpected pypi name/version: \(.)"' <<<"$res"
-jq -r '"py_fixes=\(.py_fixes)", "kev_rebuildable=\(.kev_rebuildable)"' <<<"$res" >>"$out"
+jq -r '"kev_rebuildable=\(.kev_rebuildable)"' <<<"$res" >>"$out"
 jq -r --arg img "$img" '
   "### Docker Scout: `\($img)`", "",
   "\(.targets | length) fixable critical or CISA KEV CVEs (\(.fixable) fixable in all).",

@@ -36,15 +36,17 @@ The Alpine flavor runs the agent's musl build: pipelines install packages with `
 
 ### Tags come in three kinds:
 
+A container upgrades Azure CLI at start; set `AZ_UPGRADE=false` to run exactly the az version a pinned tag shipped with.
+
 - **Rolling tags** (mutable, re-pointed by every build): `latest` (newest LTS, currently Ubuntu 26.04), `ubuntu-22.04`, `ubuntu-24.04`, `ubuntu-26.04`, `dhi-latest`, `dhi-debian13`, `dhi-alpine`, `dhi-alpine3.24`
 - **Per-build tags** (immutable, protected by Docker Hub tag immutability): `<variant>-<run_number>-<run_id>`, e.g. `26.04-7-40258889030` — always resolves to exactly the image built that run; pin one for reproducibility
 - **Monthly version tags** (immutable): `<year>-<month>-<azure cli version>-<powershell version>`, e.g. `2026-10-2.91.0-7.6.9`. This is how Azure CLI / PowerShell versioning works: the first build of `latest` each month, and any later one with new tool versions, is re-tagged with the exact tool versions inside it, so the tag name tells you what a build ships — and pinning one gets you precisely those versions, whatever newer builds have since released. Version tags are frozen: a security rebuild with the same tool versions doesn't move them, so use a rolling tag or a newer per-build tag to pick up its fixes.
 
 ### Security
 
-- Every build is scanned by Docker Scout before it is published.
+- Every build is scanned by Docker Scout right after it is pushed.
 - OS packages get every published fix, including distro backports, from a full upgrade at build time.
-- Critical and KEV fixes inside the Azure CLI's bundled Python are applied automatically.
+- Azure CLI upgrades itself to its newest release at every container start, so its fixes reach running agents without a rebuild.
 - If a KEV CVE with a released fix remains, the build turns red. The image is still published, and the CVEs are listed in the run summary. The check uses Docker Scout's KEV data, cross-checked against CISA's feed.
 - Scan results: Docker Scout on this page (re-analyzed on every push), and each build's run summary at https://github.com/ConsulTent/azure-pipelines-vsts-agent/actions/workflows/docker-image.yml
 
@@ -53,6 +55,7 @@ VSTS agents must be started with account connection information, which is provid
 * VSTS_ACCOUNT: the name of the Visual Studio account
 * VSTS_TOKEN: a personal access token (PAT) for the Visual Studio account that has been given at least the Agent Pools (read, manage) scope
 * VSTS_POOL: (optional) the agent pool to join; defaults to `Default`
+* AZ_UPGRADE: (optional) defaults to `true`, which upgrades Azure CLI to its newest release at container start (needs packages.microsoft.com, or dhi.io on Alpine); set `false` to keep the image's version or when egress is restricted
 
 To run the agent image for a specific Visual Studio account:
 
@@ -66,6 +69,6 @@ docker run \
 
 Other entrypoints: `./start-once.sh` runs one job and exits; `./start-none.sh` starts no agent and sleeps (debug target).
 
-Azure CLI and PowerShell are automatically updated to the latest version upon each build. To select or check tool versions, use the monthly version tags described above; current per-variant versions are also documented in the GitHub README. Please use tags to pin versions.
+Azure CLI and PowerShell are automatically updated to the latest version upon each build, and Azure CLI again at every container start. To select or check tool versions, use the monthly version tags described above; current per-variant versions are also documented in the GitHub README. Please use tags to pin versions.
 
 Support available: <a href="mailto:consul+client@consultent.ltd?Subject=Support+Needed+for+Azure" target="_blank">consul+docker@consultent.ltd</a>

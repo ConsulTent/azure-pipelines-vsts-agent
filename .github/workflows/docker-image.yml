@@ -79,7 +79,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.GH_DOCKER_RW_PAT }}
 
-      - name: Build for scanning
+      - name: Build & push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ubuntu # path context; the default Git context would ignore the sed above
@@ -87,24 +87,6 @@ jobs:
           build-args: |
             VARIANT=${{ matrix.variant }}
             BASE_IMAGE=${{ matrix.base }}
-          load: true
-          tags: vsts-agent:scan
-
-      # A Scout or feed hiccup yields empty outputs and a plain build, never a skipped publish; the gate below still runs.
-      - name: Scan for fixable critical and CISA KEV CVEs
-        id: scan
-        continue-on-error: true
-        run: bash .github/vuln-gate.sh local://vsts-agent:scan
-
-      - name: Build & push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: ubuntu
-          file: ubuntu/${{ matrix.dockerfile || 'Dockerfile' }}
-          build-args: |
-            VARIANT=${{ matrix.variant }}
-            BASE_IMAGE=${{ matrix.base }}
-            AZ_PY_FIXES=${{ steps.scan.outputs.py_fixes }}
           push: true
           tags: ${{ steps.tags.outputs.tags }}
 

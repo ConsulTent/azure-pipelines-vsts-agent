@@ -44,14 +44,6 @@ RUN PSVER="$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/relea
     && ln -s /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh \
     && rm -f /tmp/ps.tar.gz
 
-# Upgrades for critical/KEV CVEs in az's bundled Python, chosen per build by .github/vuln-gate.sh (empty = no-op).
-# Microsoft's deb puts that Python in /opt/az, DHI's azure-cli package in /opt/azure-cli.
-ARG AZ_PY_FIXES=""
-RUN if [ -n "$AZ_PY_FIXES" ]; then \
-        PY=/opt/az/bin/python3; [ -x "$PY" ] || PY=/opt/azure-cli/bin/python3; \
-        "$PY" -m pip install --no-cache-dir --upgrade $AZ_PY_FIXES && az version >/dev/null; \
-    fi
-
 WORKDIR /vsts
 
 RUN echo "XXGITVERXX" > /etc/git_version
