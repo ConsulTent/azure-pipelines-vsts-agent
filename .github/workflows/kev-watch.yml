@@ -43,7 +43,7 @@ jobs:
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          password: ${{ secrets.GH_DOCKER_RW_PAT }}
 
       - name: Login to dhi.io (the same registry access as the build legs, so Scout sees the same DHI data)
         if: steps.check.outputs.new == 'true'
@@ -51,7 +51,7 @@ jobs:
         with:
           registry: dhi.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          password: ${{ secrets.GH_DOCKER_RW_PAT }}
 
       - name: Checkout
         if: steps.check.outputs.new == 'true'
